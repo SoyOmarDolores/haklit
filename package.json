@@ -1,0 +1,37 @@
+{
+  "name": "haklit-pc",
+  "version": "1.0.0",
+  "description": "Haklit PC - Grabador de pantalla de escritorio con webcam, pausa/reanudar y barra flotante",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.haklit.pc",
+    "productName": "Haklit PC",
+    "icon": "assets/icon.png",
+    "files": [
+      "**/*",
+      "!node_modules/electron-builder"
+    ],
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/**"
+    ],
+    "mac": {
+      "target": "dmg"
+    },
+    "win": {
+      "target": "nsis"
+    }
+  },
+  "dependencies": {
+    "ffmpeg-static": "^5.3.0"
+  }
+}

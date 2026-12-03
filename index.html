@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>Haklit PC</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #14161a;
+    --panel: #1e2127;
+    --accent: #e05656;
+    --accent-hover: #c94848;
+    --text: #eef0f3;
+    --muted: #8b909a;
+    --border: #2a2e36;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 16px;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+  }
+  .cover {
+    position: relative;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 18px 12px 12px;
+    margin-bottom: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-bottom: 2px solid var(--accent);
+    border-radius: 10px;
+  }
+  .cover h1 { margin: 0; display: flex; }
+  .cover img { height: 34px; }
+  .cover p { margin: 0; font-size: 11px; color: var(--muted); }
+  .sources {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    grid-auto-rows: max-content;
+    align-content: start;
+    overflow: hidden auto;
+    padding: 4px;
+    background: var(--panel);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  .section-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin: 14px 2px 6px;
+  }
+  .section-label:first-child { margin-top: 0; }
+
+  .tabs {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .tab { padding: 5px; font-size: 12px; background: transparent; color: var(--muted); }
+  .tab:hover { color: var(--text); }
+  .tab.active { background: var(--accent); color: white; }
+  .panel {
+    flex: 1;
+    min-height: 0;
+    display: none;
+    flex-direction: column;
+    overflow: hidden auto;
+  }
+  .panel.active { display: flex; }
+  .panel > * { flex-shrink: 0; }
+  .panel > .row:first-child { margin-top: 0; }
+  #screen-sources { max-height: 130px; }
+  .panel > #window-sources { flex: 1; min-height: 120px; }
+  .panel > #preview-wrap { flex: 1; min-height: 120px; aspect-ratio: auto; }
+  #preview-wrap #preview { position: absolute; inset: 0; }
+  .note { font-size: 11px; color: var(--muted); margin-top: 8px; padding: 0 4px; line-height: 1.4; }
+  .source {
+    min-width: 0;
+    cursor: pointer;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    padding: 6px;
+    text-align: center;
+    transition: border-color 0.15s;
+  }
+  .source:hover { border-color: #444; }
+  .source.selected { border-color: var(--accent); background: #26191c; }
+  .source img {
+    width: 100%;
+    height: 70px;
+    object-fit: cover;
+    border-radius: 5px;
+    background: #000;
+  }
+  .source span {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 16px;
+    padding: 12px 14px;
+    background: var(--panel);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  .row { gap: 12px; }
+  .row label { font-size: 13px; }
+  .row select { min-width: 0; max-width: 65%; }
+  .switch {
+    position: relative;
+    flex-shrink: 0;
+    width: 40px;
+    height: 22px;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0;
+    background: #3a3f47;
+    border-radius: 22px;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  .slider::before {
+    content: "";
+    position: absolute;
+    width: 16px; height: 16px;
+    left: 3px; top: 3px;
+    background: white;
+    border-radius: 50%;
+    transition: 0.15s;
+  }
+  input:checked + .slider { background: var(--accent); }
+  input:checked + .slider::before { transform: translateX(18px); }
+
+  select {
+    background: #262a31;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  select:focus { outline: 1px solid var(--accent); }
+
+  #preview-wrap {
+    margin-top: 12px;
+    position: relative;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #000;
+    aspect-ratio: 16/9;
+    border: 1px solid var(--border);
+  }
+  #preview { width: 100%; height: 100%; object-fit: contain; display: block; }
+  #webcam-preview {
+    position: absolute;
+    width: 90px; height: 90px;
+    border-radius: 50%;
+    object-fit: cover;
+    bottom: 10px; right: 10px;
+    border: 2px solid var(--accent);
+    display: none;
+  }
+
+  .controls {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .controls button { flex: 0 0 104px; }
+  button {
+    flex: 1;
+    padding: 7px 10px;
+    border-radius: 7px;
+    border: none;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  #startBtn { background: var(--accent); color: white; }
+  #startBtn:hover { background: var(--accent-hover); }
+  #pauseBtn, #stopBtn {
+    background: #2a2e36; color: var(--text); border: 1px solid var(--border);
+  }
+  #pauseBtn:hover, #stopBtn:hover { background: #363b44; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  #refreshBtn, #openSoundSettingsBtn {
+    background: #2a2e36;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  #refreshBtn { position: absolute; top: 6px; right: 6px; flex: none; padding: 3px 7px; font-size: 10px; }
+  #refreshBtn:hover, #openSoundSettingsBtn:hover { background: #363b44; }
+
+  #status {
+    margin-top: 12px;
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+    min-height: 16px;
+    overflow-wrap: anywhere;
+  }
+  #timer {
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+  <header class="cover">
+    <h1><img src="assets/logo.svg" alt="Haklit PC" /></h1>
+    <p>Graba tu pantalla con webcam y micrófono</p>
+    <button id="refreshBtn" type="button" title="Actualizar lista">↻ Actualizar</button>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" class="tab active" data-tab="source" role="tab">Pantalla</button>
+    <button type="button" class="tab" data-tab="video" role="tab">Video</button>
+    <button type="button" class="tab" data-tab="audio" role="tab">Audio</button>
+  </nav>
+
+  <section id="panel-source" class="panel active" role="tabpanel">
+    <div id="sources-label" class="section-label">Pantalla completa</div>
+    <div id="screen-sources" class="sources">Cargando…</div>
+
+    <div id="window-label" class="section-label">Ventana específica</div>
+    <div id="window-sources" class="sources">Cargando…</div>
+  </section>
+
+  <section id="panel-video" class="panel" role="tabpanel">
+    <div class="row">
+      <label for="qualitySelect">Calidad de grabación</label>
+      <select id="qualitySelect">
+        <option value="fullhd">Full HD (1080p)</option>
+        <option value="hd" selected>HD (720p)</option>
+        <option value="sd">Baja (480p)</option>
+      </select>
+    </div>
+
+    <div class="row">
+      <label for="webcamToggle">Superponer webcam</label>
+      <label class="switch">
+        <input type="checkbox" id="webcamToggle" />
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div id="preview-wrap">
+      <video id="preview" autoplay muted></video>
+      <video id="webcam-preview" autoplay muted></video>
+    </div>
+  </section>
+
+  <section id="panel-audio" class="panel" role="tabpanel">
+    <div class="row">
+      <label for="micToggle">Grabar micrófono</label>
+      <label class="switch">
+        <input type="checkbox" id="micToggle" checked />
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="row" id="micDeviceRow">
+      <label for="micSelect">Micrófono</label>
+      <select id="micSelect"><option value="">Predeterminado</option></select>
+    </div>
+
+    <div class="row">
+      <label for="systemAudioToggle">Audio del sistema (sonidos de la PC)</label>
+      <label class="switch">
+        <input type="checkbox" id="systemAudioToggle" />
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="note">
+      Windows solo permite capturar el audio del dispositivo de reproducción <strong>predeterminado</strong> (audífonos o parlantes, el que esté activo). Cambia cuál está activo desde la configuración de sonido antes de grabar. Además, en Windows el audio del sistema solo se captura al grabar "Pantalla completa".
+    </div>
+    <div class="row">
+      <span id="activeOutputLabel" style="font-size:12px; color:var(--muted);">Salida activa: —</span>
+      <button id="openSoundSettingsBtn" type="button" style="flex:none; padding:6px 10px; font-size:11px;">Cambiar salida</button>
+    </div>
+  </section>
+
+  <div class="controls">
+    <button id="startBtn">● Grabar</button>
+    <button id="pauseBtn" disabled>Pausar</button>
+    <button id="stopBtn" disabled>Detener</button>
+  </div>
+
+  <div id="status"><span id="timer"></span> <span id="statusText"></span></div>
+  <div style="text-align:center; font-size:11px; color:var(--muted); margin-top:4px;">
+    Al grabar, esta ventana se oculta y aparece una barra flotante para controlar la grabación.
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

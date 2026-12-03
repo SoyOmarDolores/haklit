@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>Haklit PC</title>
+<style>
+  :root {
+    --bg: #14161a;
+    --accent: #e05656;
+    --accent-hover: #c94848;
+    --text: #eef0f3;
+    --border: #2a2e36;
+    --button-hover: #363b44;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    overflow: hidden;
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  #bar {
+    -webkit-app-region: drag;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 56px;
+    padding: 0 14px;
+    background: rgba(20, 22, 26, 0.96);
+    border: 1px solid var(--border);
+    border-radius: 28px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    box-sizing: border-box;
+  }
+  #logo { width: 24px; height: 24px; flex-shrink: 0; }
+  #dot { animation: pulse 1.4s infinite; }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+  #timer {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    min-width: 44px;
+    flex-shrink: 0;
+  }
+  .divider {
+    width: 1px;
+    height: 24px;
+    background: var(--border);
+    flex-shrink: 0;
+  }
+  button {
+    -webkit-app-region: no-drag;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: none;
+    background: var(--border);
+    color: var(--text);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.15s;
+  }
+  button:hover { background: var(--button-hover); }
+  #stopBtn { background: var(--accent); }
+  #stopBtn:hover { background: var(--accent-hover); }
+  svg { width: 15px; height: 15px; }
+</style>
+</head>
+<body>
+  <div id="bar">
+    <svg id="logo" viewBox="0 0 480 480" role="img" aria-label="Haklit">
+      <path fill="#eef0f3" d="M0 0H160V160H320V0H480V320A113.137 113.137 0 0 0 320 320H160V480H0Z"/>
+      <circle id="dot" fill="#e05656" cx="400" cy="400" r="80"/>
+    </svg>
+    <div id="timer">00:00</div>
+    <div class="divider"></div>
+    <button id="pauseBtn" title="Pausar">
+      <svg id="pauseIcon" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>
+      <svg id="playIcon" viewBox="0 0 24 24" fill="currentColor" style="display:none"><polygon points="7,5 19,12 7,19"/></svg>
+    </button>
+    <button id="stopBtn" title="Detener">
+      <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12"/></svg>
+    </button>
+  </div>
+
+  <script src="toolbar-renderer.js"></script>
+</body>
+</html>
