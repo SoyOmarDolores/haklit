@@ -1,8 +1,26 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Branding/svg/logo-fondo-oscuro.svg">
+    <img src="Branding/svg/logo-fondo-claro.svg" alt="Haklit" width="360">
+  </picture>
+</p>
+
+<p align="center">Graba tu pantalla con webcam y micrófono.</p>
+
+<p align="center"><a href="https://github.com/SoyOmarDolores/haklit/releases/latest"><strong>⬇ Descargar para Windows</strong></a></p>
+
 # Haklit PC
 
 App de escritorio hecha con Electron para grabar pantalla, con webcam superpuesta (círculo), micrófono opcional, pausar/reanudar, y una **barra de controles flotante** (estilo Camtasia) que aparece sobre cualquier programa mientras grabas. Funciona en Windows y Mac.
 
-## Requisitos
+## Instalar en Windows
+
+1. Entra en [Releases](https://github.com/SoyOmarDolores/haklit/releases/latest) y descarga el instalador `.exe`.
+2. Ejecútalo.
+
+> **Aviso:** el instalador no tiene firma digital. Windows puede mostrar una advertencia de "editor desconocido" y, si tienes activado **Smart App Control**, bloquearlo. En ese caso puedes ejecutar Haklit desde el código fuente, como se explica abajo. No recomendamos desactivar protecciones de tu equipo solo para instalarlo.
+
+## Requisitos para ejecutar desde el código
 
 - Node.js 18 o superior instalado (https://nodejs.org)
 
@@ -53,3 +71,13 @@ macOS pedirá permiso de "Grabación de pantalla" y "Cámara" la primera vez. Si
 
 - La app graba en `.webm` y al guardar lo convierte a `.mp4` (H.264 + AAC) con `ffmpeg`, incluido mediante el paquete `ffmpeg-static` (licencia GPL-3.0). La conversión tarda más cuanto más largo es el video.
 - Puedes cambiar el ícono de la app reemplazando `assets/icon.png` (recomendado 512x512).
+
+## Autor
+
+Creado por **Omar Dolores** · [@SoyOmarDolores](https://github.com/SoyOmarDolores)
+
+## Licencia
+
+El código de Haklit se publica bajo licencia [MIT](LICENSE). El nombre y el logo de Haklit (`Branding/` y `assets/`) no están cubiertos por esa licencia: todos los derechos reservados.
+
+La app incluye FFmpeg, con licencia GPL v3. Consulta [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
