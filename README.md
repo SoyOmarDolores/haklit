@@ -11,7 +11,30 @@
 
 # Haklit PC
 
-App de escritorio hecha con Electron para grabar pantalla, con webcam superpuesta (círculo), micrófono opcional, pausar/reanudar, y una **barra de controles flotante** (estilo Camtasia) que aparece sobre cualquier programa mientras grabas. Funciona en Windows y Mac.
+App de escritorio gratuita, hecha con Electron, para grabar tu pantalla con webcam y micrófono. Probada en Windows; el código también contempla Mac.
+
+## Funciones
+
+**Qué puedes grabar**
+- La pantalla completa o una ventana específica.
+- **Solo una zona de la pantalla**: libre, horizontal (16:9), vertical (9:16, para TikTok, Reels y Estados) o cuadrada (1:1). Se marca en la miniatura y con un recuadro sobre la pantalla (verde; rojo al grabar) que no sale en el video.
+
+**Imagen y sonido**
+- Webcam en círculo, eligiendo cámara, tamaño y esquina.
+- Micrófono y, en Windows al grabar la pantalla, audio del sistema.
+- Vista previa en vivo antes de grabar.
+- Calidad 1080p, 720p o 480p.
+
+**Mientras grabas**
+- Cuenta regresiva de 3 segundos (opcional).
+- Barra flotante con cronómetro, pausar y detener.
+- Atajos: **Ctrl+Alt+R** graba o detiene y **Ctrl+Alt+P** pausa o reanuda (en Mac, Cmd+Option).
+
+**Al terminar**
+- Guarda en `.mp4` (con barra de progreso) o en `.webm` (guardado rápido).
+- **Enviar por WhatsApp**: crea un MP4 liviano (apunta a menos de 16 MB), lo copia al portapapeles para pegarlo con Ctrl+V y permite arrastrarlo al chat.
+
+> Las pestañas del navegador no se pueden elegir por separado: arrastra la pestaña fuera para que sea una ventana.
 
 ## Instalar en Windows
 
@@ -33,16 +56,18 @@ npm install
 npm start
 ```
 
-Se abrirá la ventana de Haklit PC. Selecciona la pantalla o ventana que quieres grabar, activa webcam/micrófono si quieres, y presiona **Grabar**.
+Se abrirá la ventana de Haklit PC.
 
-Al empezar a grabar, la ventana principal se oculta automáticamente y aparece una **barra flotante** en la parte superior de la pantalla con:
-- Cronómetro en vivo
-- Botón de pausar/reanudar
-- Botón de detener (rojo)
+## Cómo se usa
 
-Puedes arrastrar la barra tomándola de cualquier parte que no sean los botones. Al presionar "Detener", la ventana principal vuelve a aparecer y se abre el diálogo para guardar el video en `.mp4` (o en `.webm`, sin convertir). El video se va escribiendo mientras grabas en la carpeta de datos de la app (`%APPDATA%\haklit-pc\grabaciones` en Windows, archivo `.parcial.webm`); si cancelas el diálogo, se queda ahí.
+1. En la pestaña **Pantalla**, elige la pantalla, una ventana o una zona.
+2. En **Video** y **Audio**, ajusta la webcam, la calidad y el sonido.
+3. Pulsa **● Grabar**. La ventana se oculta y aparece la barra flotante, que puedes arrastrar.
+4. Pulsa detener y elige **Guardar** o **Enviar por WhatsApp**.
 
-> Nota: la barra flotante está configurada para no aparecer dentro de tu propia grabación (usa protección de contenido a nivel de sistema). Esto requiere Windows 10 versión 2004 o superior; en versiones más antiguas de Windows es posible que la barra sí quede visible en el video.
+El video se escribe en disco mientras grabas, en la carpeta de datos de la app (`%APPDATA%\haklit-pc\grabaciones` en Windows, archivo `.parcial.webm`). Si cierras sin guardar, se queda ahí. Los videos preparados para WhatsApp son temporales y se borran al abrir la app si tienen más de un día.
+
+> La barra flotante y el recuadro no salen en tu grabación (usan protección de contenido del sistema). Requiere Windows 10 versión 2004 o superior; en versiones anteriores podrían verse en el video.
 
 ## Generar un instalador (.exe / .dmg)
 
@@ -61,11 +86,12 @@ macOS pedirá permiso de "Grabación de pantalla" y "Cámara" la primera vez. Si
 
 ## Estructura del proyecto
 
-- `main.js` — proceso principal de Electron: ventana principal, barra flotante, selección de fuentes, guardado de archivo
-- `preload.js` — puente seguro de la ventana principal
-- `preload-toolbar.js` — puente seguro de la barra flotante
-- `index.html` / `renderer.js` — interfaz y lógica de grabación (captura de pantalla + composición de webcam en canvas + MediaRecorder)
-- `toolbar.html` / `toolbar-renderer.js` — interfaz y lógica de la barra flotante
+- `main.js`: proceso principal (ventanas, fuentes de captura, guardado, conversión y envío)
+- `index.html` / `renderer.js`: interfaz y lógica de grabación (canvas + MediaRecorder)
+- `toolbar.html` / `toolbar-renderer.js`: barra flotante
+- `region.html` / `region-renderer.js`: selección de la zona con el mouse
+- `frame.html` / `frame-renderer.js`: recuadro sobre la zona que se graba
+- `preload*.js`: puentes seguros de cada ventana
 
 ## Notas
 
@@ -81,11 +107,3 @@ Creado por **Omar Dolores** · [@SoyOmarDolores](https://github.com/SoyOmarDolor
 El código de Haklit se publica bajo licencia [MIT](LICENSE). El nombre, el logo y la marca Haklit (`Branding/` y `assets/`) y la foto de Omar Dolores (`assets/autor.webp`) no están cubiertos por esa licencia: todos los derechos reservados.
 
 La app incluye FFmpeg, con licencia GPL v3. Consulta [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-
-## Atajos y opciones
-
-- **Ctrl+Alt+R**: grabar o detener (en Mac, Cmd+Option+R). **Ctrl+Alt+P**: pausar o reanudar.
-- En la pestaña **Pantalla**, al elegir una forma (horizontal, vertical o cuadrado) se marca en la miniatura lo que se grabará, y **Dibujar la zona con el mouse** permite ajustarla. En la pantalla se ve un recuadro verde sobre la zona (rojo al grabar) que no sale en el video.
-- En la pestaña **Video** hay vista previa en vivo, cuenta regresiva y opciones de webcam (cámara, tamaño y esquina).
-- Al terminar puedes **Guardar** o **Enviar por WhatsApp**: se crea un MP4 liviano (apunta a menos de 16 MB), se copia al portapapeles y se puede arrastrar al chat. Los temporales se borran pasado un día.
-- Las pestañas del navegador no se pueden elegir por separado: arrastra la pestaña fuera para que sea una ventana.
