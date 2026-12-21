@@ -767,6 +767,42 @@ aboutEl.querySelectorAll('[data-link]').forEach((button) => {
   button.addEventListener('click', () => window.recorderAPI.openAboutLink(button.dataset.link));
 });
 
+// Actualizaciones: el botón solo aparece si hay una versión nueva
+const updateBtn = document.getElementById('updateBtn');
+let updateLabel = '';
+let updating = false;
+
+window.recorderAPI.checkUpdate().then((version) => {
+  if (!version) return;
+  updateLabel = `⬇ Actualizar a la versión ${version}`;
+  updateBtn.textContent = updateLabel;
+  updateBtn.hidden = false;
+});
+
+window.recorderAPI.onUpdateProgress((percent) => {
+  if (updating) updateBtn.textContent = `Descargando actualización… ${percent}%`;
+});
+
+updateBtn.addEventListener('click', async () => {
+  if (busy || updating) return;
+  updating = true;
+  updateBtn.disabled = true;
+  updateBtn.textContent = 'Descargando actualización…';
+  statusEl.textContent = '';
+  try {
+    const installing = await window.recorderAPI.installUpdate();
+    updateBtn.textContent = installing ? 'Instalando…' : updateLabel;
+    if (!installing) statusEl.textContent = 'La actualización está descargada: termina primero tu grabación.';
+    updateBtn.disabled = installing;
+  } catch (err) {
+    console.error(err);
+    updateBtn.textContent = updateLabel;
+    updateBtn.disabled = false;
+    statusEl.textContent = 'No se pudo actualizar. Inténtalo más tarde.';
+  }
+  updating = false;
+});
+
 refreshSources();
 populateMicDevices();
 listCameras();

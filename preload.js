@@ -17,6 +17,9 @@ contextBridge.exposeInMainWorld('recorderAPI', {
   setFrame: (state) => ipcRenderer.send('set-frame', state),
   getVersion: () => ipcRenderer.invoke('app-version'),
   openAboutLink: (name) => ipcRenderer.invoke('open-about-link', name),
+  checkUpdate: () => ipcRenderer.invoke('check-update'),
+  installUpdate: () => ipcRenderer.invoke('install-update'),
+  onUpdateProgress: (callback) => ipcRenderer.on('update-progress', (event, percent) => callback(percent)),
   checkMacPermissions: () => ipcRenderer.invoke('check-mac-permissions'),
   openSoundSettings: () => ipcRenderer.invoke('open-sound-settings'),
 

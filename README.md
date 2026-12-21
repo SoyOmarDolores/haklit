@@ -58,6 +58,10 @@ npm start
 
 Se abrirá la ventana de Haklit PC.
 
+## Actualizaciones
+
+Desde la versión 1.2.0, cuando hay una versión nueva aparece el botón **Actualizar**, que la descarga e instala.
+
 ## Cómo se usa
 
 1. En la pestaña **Pantalla**, elige la pantalla, una ventana o una zona.

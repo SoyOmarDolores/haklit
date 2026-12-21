@@ -514,6 +514,41 @@ ipcMain.handle('finish-recording', (event, shared) => {
   return null;
 });
 
+// --- Actualizaciones ---
+// Se consultan las releases de GitHub; solo se descarga si el usuario pulsa el botón
+let updater = null;
+
+function getUpdater() {
+  if (updater) return updater;
+  ({ autoUpdater: updater } = require('electron-updater'));
+  updater.autoDownload = false;
+  updater.autoInstallOnAppQuit = false;
+  updater.on('download-progress', ({ percent }) => {
+    if (mainWindow) mainWindow.webContents.send('update-progress', Math.round(percent));
+  });
+  return updater;
+}
+
+// Devuelve la versión nueva, o null si no hay (o no se pudo consultar)
+ipcMain.handle('check-update', async () => {
+  if (!app.isPackaged) return null;
+  try {
+    const result = await getUpdater().checkForUpdates();
+    return result && result.isUpdateAvailable ? result.updateInfo.version : null;
+  } catch (e) {
+    console.warn('No se pudo buscar actualizaciones:', e.message);
+    return null;
+  }
+});
+
+ipcMain.handle('install-update', async () => {
+  await getUpdater().downloadUpdate();
+  // No se interrumpe una grabación ni un guardado que hayan empezado mientras tanto
+  if (recording || isSaving || pending) return false;
+  getUpdater().quitAndInstall();
+  return true;
+});
+
 // --- Acerca de ---
 // Solo se abren estas direcciones: la ventana no puede pedir otras
 const ABOUT_LINKS = {

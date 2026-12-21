@@ -224,6 +224,7 @@
     padding: 22px; cursor: grab; font-size: 13px;
     border: 2px dashed #1f8a4c; border-radius: 10px; background: var(--panel);
   }
+  #updateBtn { flex: none; margin-bottom: 10px; background: #1f8a4c; color: white; }
   #aboutBtn {
     position: absolute; top: 6px; left: 6px; flex: none; padding: 3px 7px; font-size: 10px;
     background: #2a2e36; color: var(--text); border: 1px solid var(--border); border-radius: 6px;
@@ -302,8 +303,10 @@
     <h1><img src="assets/logo.svg" alt="Haklit PC" /></h1>
     <p>Graba tu pantalla con webcam y micrófono</p>
     <button id="aboutBtn" type="button">Acerca de</button>
-    <button id="refreshBtn" type="button" title="Actualizar lista">↻ Actualizar</button>
+    <button id="refreshBtn" type="button" title="Refrescar la lista de pantallas y ventanas">↻ Refrescar</button>
   </header>
+
+  <button id="updateBtn" type="button" hidden></button>
 
   <nav class="tabs" role="tablist">
     <button type="button" class="tab active" data-tab="source" role="tab">Pantalla</button>
@@ -332,7 +335,7 @@
 
     <div id="window-label" class="section-label">Ventana específica</div>
     <div id="window-sources" class="sources">Cargando…</div>
-    <div class="note">Las pestañas de Chrome no aparecen por separado. Para grabar solo una, arrástrala fuera del navegador para que sea una ventana y pulsa <strong>Actualizar</strong>.</div>
+    <div class="note">Las pestañas de Chrome no aparecen por separado. Para grabar solo una, arrástrala fuera del navegador para que sea una ventana y pulsa <strong>Refrescar</strong>.</div>
   </section>
 
   <section id="panel-video" class="panel" role="tabpanel">
