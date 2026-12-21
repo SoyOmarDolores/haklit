@@ -29,7 +29,35 @@ let elapsedSeconds = 0;
 let isPaused = false;
 let audioContext = null;
 
-const canvas = document.createElement('canvas');
+const camSelect = document.getElementById('camSelect');
+const camSizeSelect = document.getElementById('camSizeSelect');
+const camPosSelect = document.getElementById('camPosSelect');
+const countdownToggle = document.getElementById('countdownToggle');
+const countdownEl = document.getElementById('countdown');
+const countdownNumber = document.getElementById('countdownNumber');
+const progressEl = document.getElementById('progress');
+const progressLabel = document.getElementById('progressLabel');
+const progressBar = document.getElementById('progressBar');
+
+const afterEl = document.getElementById('after');
+const afterMessage = document.getElementById('afterMessage');
+const saveBtn = document.getElementById('saveBtn');
+const shareBtn = document.getElementById('shareBtn');
+const closeAfterBtn = document.getElementById('closeAfterBtn');
+const sharePanel = document.getElementById('sharePanel');
+let wasShared = false;
+let progressText = '';
+
+let busy = false; // desde que se pulsa Grabar hasta que el video queda guardado
+let previewRun = 0; // invalida las vistas previas que quedaron a medio abrir
+let cancelCountdown = null;
+
+const regionBtn = document.getElementById('regionBtn');
+const regionRatio = document.getElementById('regionRatio');
+let region = null; // sección elegida: fracciones del monitor + sourceId
+let screenSources = [];
+
+const canvas = document.getElementById('compose');
 const ctx = canvas.getContext('2d');
 
 // Presets de calidad: altura objetivo (px) y bitrate de video (bps)
@@ -48,6 +76,10 @@ async function loadSources() {
   if (!sources.some((s) => s.id === selectedSourceId)) selectedSourceId = null;
   if (!selectedSourceId && screens.length) selectedSourceId = screens[0].id;
 
+  screenSources = screens;
+  if (region && region.sourceId !== selectedSourceId) region = null;
+  showRegion();
+
   renderSourceList(sourcesEl, screens, 'No se detectaron pantallas.');
   renderSourceList(windowSourcesEl, windows, 'No hay ventanas abiertas.');
 }
@@ -56,11 +88,12 @@ async function refreshSources() {
   refreshBtn.disabled = true;
   try {
     await loadSources();
+    updatePreview();
   } catch (err) {
     console.error(err);
     statusEl.textContent = 'No se pudo cargar la lista: ' + err.message;
   } finally {
-    refreshBtn.disabled = false;
+    refreshBtn.disabled = busy;
   }
 }
 
@@ -80,16 +113,120 @@ function renderSourceList(container, sources, emptyMessage) {
     img.src = s.thumbnail;
     const span = document.createElement('span');
     span.textContent = label;
-    div.append(img, span);
+    if (s.type === 'screen') {
+      // La miniatura mantiene la forma del monitor para que la marca coincida
+      const thumb = document.createElement('div');
+      thumb.className = 'thumb';
+      thumb.style.aspectRatio = `${s.display.width} / ${s.display.height}`;
+      const mark = document.createElement('div');
+      mark.className = 'mark';
+      thumb.append(img, mark);
+      div.append(thumb, span);
+    } else {
+      div.append(img, span);
+    }
     div.addEventListener('click', () => selectSource(s.id, div));
     container.appendChild(div);
   });
+  showRegion();
 }
 
 function selectSource(id, el) {
   selectedSourceId = id;
   document.querySelectorAll('.source').forEach((n) => n.classList.remove('selected'));
   el.classList.add('selected');
+  if (region && region.sourceId !== id) region = null; // la sección era de otra fuente
+  if (!region && id.startsWith('screen:')) region = shapeRegion(id);
+  showRegion();
+  updatePreview();
+}
+
+function showRegion() {
+  document.getElementById('regionInfo').hidden = !region;
+  if (region) document.getElementById('regionLabel').textContent = `Se grabará solo lo marcado: ${region.width}×${region.height}`;
+
+  // Recuadro sobre el monitor real
+  const source = region && screenSources.find((s) => s.id === region.sourceId);
+  window.recorderAPI.setFrame(source
+    ? { displayId: source.displayId, region: { x: region.x, y: region.y, w: region.w, h: region.h } }
+    : null);
+
+  // Dibuja el recuadro sobre la miniatura del monitor elegido
+  sourcesEl.querySelectorAll('.source').forEach((el) => {
+    const mark = el.querySelector('.mark');
+    if (!mark) return;
+    const show = !!region && region.sourceId === el.dataset.id;
+    mark.style.display = show ? 'block' : 'none';
+    if (!show) return;
+    Object.assign(mark.style, {
+      left: `${region.x * 100}%`,
+      top: `${region.y * 100}%`,
+      width: `${region.w * 100}%`,
+      height: `${region.h * 100}%`
+    });
+  });
+}
+
+// Zona centrada y lo más grande posible con la forma elegida (null si es "Libre")
+function shapeRegion(sourceId) {
+  const ratio = Number(regionRatio.value);
+  const source = screenSources.find((s) => s.id === sourceId);
+  if (!ratio || !source) return null;
+  const { width: mw, height: mh } = source.display;
+  const width = Math.round(Math.min(mw, mh * ratio));
+  const height = Math.round(Math.min(mh, mw / ratio));
+  return {
+    x: (mw - width) / 2 / mw,
+    y: (mh - height) / 2 / mh,
+    w: width / mw,
+    h: height / mh,
+    width,
+    height,
+    sourceId
+  };
+}
+
+// Al elegir una forma se marca al instante lo que se va a grabar
+function applyShape() {
+  const target = screenSources.find((s) => s.id === selectedSourceId) || screenSources[0];
+  if (!target) return;
+  region = shapeRegion(target.id);
+  if (region) {
+    selectedSourceId = target.id;
+    document.querySelectorAll('.source').forEach((el) => el.classList.toggle('selected', el.dataset.id === target.id));
+  }
+  showRegion();
+  updatePreview();
+}
+
+function showTab(name) {
+  document.querySelector(`.tab[data-tab="${name}"]`).click();
+}
+
+async function chooseRegion() {
+  if (busy) return;
+  // Con una ventana seleccionada, la sección se toma de la pantalla completa
+  const target = screenSources.find((s) => s.id === selectedSourceId) || screenSources[0];
+  if (!target) return;
+
+  setBusy(true);
+  previewRun++;
+  releaseCapture();
+  let rect = null;
+  try {
+    rect = await window.recorderAPI.selectRegion({ displayId: target.displayId, ratio: Number(regionRatio.value) });
+  } catch (err) {
+    console.error(err);
+    statusEl.textContent = 'No se pudo elegir la sección: ' + err.message;
+  } finally {
+    setBusy(false);
+  }
+  if (rect) {
+    selectedSourceId = target.id;
+    region = { ...rect, sourceId: target.id };
+  }
+  await refreshSources();
+  if (rect) showTab('video'); // muestra la vista previa del recorte
 }
 
 async function populateMicDevices() {
@@ -128,23 +265,167 @@ function formatTime(sec) {
   return `${m}:${s}`;
 }
 
+function desktopConstraints(sourceId) {
+  return { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: sourceId } };
+}
+
+async function openWebcam() {
+  const video = camSelect.value ? { deviceId: { exact: camSelect.value } } : true;
+  return navigator.mediaDevices.getUserMedia({ video, audio: false });
+}
+
+async function listCameras() {
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  const current = camSelect.value;
+  const cameras = devices.filter((d) => d.kind === 'videoinput' && d.deviceId);
+  camSelect.innerHTML = '<option value="">Predeterminada</option>';
+  cameras.forEach((d, i) => {
+    const option = document.createElement('option');
+    option.value = d.deviceId;
+    option.textContent = d.label || `Cámara ${i + 1}`;
+    camSelect.appendChild(option);
+  });
+  if (cameras.some((d) => d.deviceId === current)) camSelect.value = current;
+}
+
+// Dibuja en el canvas la pantalla y, encima, el círculo de la webcam
+// Zona del video capturado que va a la grabación, en píxeles
+function cropArea() {
+  const vw = preview.videoWidth;
+  const vh = preview.videoHeight;
+  if (!region || region.sourceId !== selectedSourceId) return { x: 0, y: 0, width: vw, height: vh };
+  return { x: region.x * vw, y: region.y * vh, width: region.w * vw, height: region.h * vh };
+}
+
+function drawFrame() {
+  const crop = cropArea();
+  if (crop.width && crop.height) {
+    ctx.drawImage(preview, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height);
+  }
+  const vw = webcamPreview.videoWidth;
+  const vh = webcamPreview.videoHeight;
+  if (webcamStream && vw && vh) {
+    const short = Math.min(canvas.width, canvas.height); // también sirve para videos verticales
+    const size = Math.round(short * Number(camSizeSelect.value));
+    const margin = Math.round(short * 0.033);
+    const pos = camPosSelect.value;
+    const x = pos.endsWith('l') ? margin : canvas.width - size - margin;
+    const y = pos.startsWith('t') ? margin : canvas.height - size - margin;
+    const side = Math.min(vw, vh); // recorte cuadrado para no deformar la cara
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(webcamPreview, (vw - side) / 2, (vh - side) / 2, side, side, x, y, size, size);
+    ctx.restore();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#e05656';
+    ctx.beginPath();
+    ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  animationFrameId = requestAnimationFrame(drawFrame);
+}
+
+// Ajusta el canvas a la calidad elegida (sin agrandar la resolución nativa) y empieza a dibujar
+function startDrawing() {
+  const preset = QUALITY_PRESETS[qualitySelect.value] || QUALITY_PRESETS.hd;
+  const settings = screenStream.getVideoTracks()[0].getSettings();
+  const crop = cropArea();
+  const width = crop.width || settings.width || 1280;
+  const height = crop.height || settings.height || 720;
+  // La calidad limita el lado corto (la altura en horizontal), sin agrandar lo capturado
+  const scale = Math.min(1, preset.height / Math.min(width, height));
+  canvas.width = Math.round((width * scale) / 2) * 2;
+  canvas.height = Math.round((height * scale) / 2) * 2;
+  cancelAnimationFrame(animationFrameId);
+  drawFrame();
+  return preset;
+}
+
+// Vista previa en vivo: solo mientras la pestaña Video está abierta y no se graba
+async function updatePreview() {
+  if (busy) return;
+  const run = ++previewRun;
+  releaseCapture();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!selectedSourceId || !document.getElementById('panel-video').classList.contains('active')) return;
+
+  let source = null;
+  let camera = null;
+  try {
+    source = await navigator.mediaDevices.getUserMedia({ audio: false, video: desktopConstraints(selectedSourceId) });
+    if (webcamToggle.checked) {
+      camera = await openWebcam().catch((e) => {
+        statusEl.textContent = 'No se pudo abrir la cámara: ' + e.message;
+        return null;
+      });
+    }
+    if (run !== previewRun) return stopTracks(source, camera);
+    screenStream = source;
+    webcamStream = camera;
+    preview.srcObject = source;
+    await preview.play();
+    if (camera) {
+      webcamPreview.srcObject = camera;
+      await webcamPreview.play();
+      await listCameras(); // con la cámara abierta ya se conocen los nombres
+    }
+    if (run === previewRun) startDrawing();
+  } catch (e) {
+    console.warn('No se pudo mostrar la vista previa:', e);
+    if (run === previewRun) releaseCapture();
+    else stopTracks(source, camera);
+  }
+}
+
+// Devuelve false si se cancela
+function runCountdown() {
+  if (!countdownToggle.checked) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let left = 3;
+    countdownNumber.textContent = left;
+    countdownEl.hidden = false;
+    const finish = (ok) => {
+      clearInterval(interval);
+      cancelCountdown = null;
+      countdownEl.hidden = true;
+      resolve(ok);
+    };
+    const interval = setInterval(() => {
+      left--;
+      if (left === 0) finish(true);
+      else countdownNumber.textContent = left;
+    }, 1000);
+    cancelCountdown = () => finish(false);
+  });
+}
+
+function setBusy(value) {
+  busy = value;
+  [startBtn, refreshBtn, qualitySelect, webcamToggle, camSelect, regionBtn, regionRatio].forEach((el) => { el.disabled = value; });
+}
+
 async function startRecording() {
+  if (busy) return;
   if (!selectedSourceId) {
     statusEl.textContent = 'Selecciona una fuente para grabar.';
     return;
   }
 
-  startBtn.disabled = true; // evita un segundo arranque con doble clic
-  refreshBtn.disabled = true;
+  setBusy(true); // evita un segundo arranque con doble clic
+  document.getElementById('about').hidden = true;
+  previewRun++;
+  releaseCapture();
+  timerEl.textContent = '';
+  statusEl.textContent = '';
 
   if (window.recorderAPI.checkMacPermissions) {
     await window.recorderAPI.checkMacPermissions();
   }
 
   // Captura de pantalla/ventana seleccionada (+ audio del sistema si está activado)
-  const desktop = {
-    mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: selectedSourceId }
-  };
+  const desktop = desktopConstraints(selectedSourceId);
   const wantsSystemAudio = systemAudioToggle.checked;
   // El audio del sistema solo se pide en Windows y grabando una pantalla completa
   const canCaptureSystemAudio =
@@ -170,12 +451,9 @@ async function startRecording() {
 
   // Webcam opcional
   if (webcamToggle.checked) {
-    webcamStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    webcamStream = await openWebcam();
     webcamPreview.srcObject = webcamStream;
-    webcamPreview.style.display = 'block';
     await webcamPreview.play();
-  } else {
-    webcamPreview.style.display = 'none';
   }
 
   // Micrófono opcional (usa el dispositivo elegido en el selector)
@@ -190,44 +468,7 @@ async function startRecording() {
     }
   }
 
-  // Composición en canvas: pantalla + círculo de webcam superpuesto,
-  // escalada a la calidad elegida (sin agrandar más allá de la resolución nativa)
-  const track = screenStream.getVideoTracks()[0];
-  const settings = track.getSettings();
-  const nativeWidth = settings.width || 1280;
-  const nativeHeight = settings.height || 720;
-
-  const preset = QUALITY_PRESETS[qualitySelect.value] || QUALITY_PRESETS.hd;
-  const targetHeight = Math.min(preset.height, nativeHeight);
-  const targetWidth = Math.round((nativeWidth / nativeHeight) * targetHeight);
-
-  canvas.width = targetWidth;
-  canvas.height = targetHeight;
-
-  function drawFrame() {
-    ctx.drawImage(preview, 0, 0, canvas.width, canvas.height);
-    if (webcamToggle.checked && webcamStream) {
-      const size = Math.round(canvas.height * 0.22);
-      const margin = 24;
-      const x = canvas.width - size - margin;
-      const y = canvas.height - size - margin;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
-      ctx.drawImage(webcamPreview, x, y, size, size);
-      ctx.restore();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = '#e05656';
-      ctx.beginPath();
-      ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    animationFrameId = requestAnimationFrame(drawFrame);
-  }
-  drawFrame();
-
+  const preset = startDrawing();
   canvasStream = canvas.captureStream(30);
 
   // Mezcla el audio del sistema y el del micrófono (si ambos están activos) en una sola pista
@@ -246,6 +487,14 @@ async function startRecording() {
     }
 
     destination.stream.getAudioTracks().forEach((t) => canvasStream.addTrack(t));
+  }
+
+  if (!(await runCountdown())) {
+    releaseCapture();
+    setBusy(false);
+    statusEl.textContent = 'Grabación cancelada.';
+    updatePreview();
+    return;
   }
 
   writeQueue = Promise.resolve();
@@ -269,11 +518,16 @@ async function startRecording() {
   };
   mediaRecorder.onstop = handleStop;
   await window.recorderAPI.startRecordingFile();
-  mediaRecorder.start(1000);
 
   elapsedSeconds = 0;
   isPaused = false;
   timerEl.textContent = formatTime(0);
+  statusEl.textContent = `Grabando… ${audioWarning}`;
+  window.recorderAPI.notifyRecordingStarted();
+  // Da tiempo a que la ventana se oculte para que no salga en el primer cuadro
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  mediaRecorder.start(1000);
+
   timerInterval = setInterval(() => {
     if (!isPaused) {
       elapsedSeconds++;
@@ -285,14 +539,10 @@ async function startRecording() {
 
   pauseBtn.disabled = false;
   stopBtn.disabled = false;
-  qualitySelect.disabled = true;
-  statusEl.textContent = `Grabando… ${audioWarning}`;
-
-  window.recorderAPI.notifyRecordingStarted();
 }
 
 function togglePause() {
-  if (!mediaRecorder) return;
+  if (!mediaRecorder || mediaRecorder.state === 'inactive') return;
   if (isPaused) {
     mediaRecorder.resume();
     isPaused = false;
@@ -308,15 +558,13 @@ function togglePause() {
 }
 
 function stopRecording() {
-  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-    mediaRecorder.stop();
-  }
+  if (!mediaRecorder || mediaRecorder.state === 'inactive') return;
+  mediaRecorder.stop();
   releaseCapture();
   // "Grabar" se reactiva en handleStop, cuando el archivo ya quedó guardado
   pauseBtn.disabled = true;
   pauseBtn.textContent = 'Pausar';
   stopBtn.disabled = true;
-  qualitySelect.disabled = false;
 
   window.recorderAPI.notifyRecordingStopped();
 }
@@ -332,39 +580,151 @@ function releaseCapture() {
     audioContext.close();
     audioContext = null;
   }
-  webcamPreview.style.display = 'none';
 }
 
+function stopTracks(...streams) {
+  streams.forEach((s) => {
+    if (s) s.getTracks().forEach((t) => t.stop());
+  });
+}
+
+// Al terminar se pregunta qué hacer: guardar, enviar o ambas cosas
 async function handleStop() {
-  statusEl.textContent = 'Guardando… (convertir a MP4 puede tardar un poco)';
+  statusEl.textContent = 'Preparando…';
+  await writeQueue;
+  wasShared = false;
+  sharePanel.hidden = true;
+  progressEl.hidden = true;
+  afterMessage.textContent = writeError
+    ? 'Hubo un error al escribir: el video puede estar incompleto.'
+    : audioWarning;
+  setAfterButtons(true);
+  afterEl.hidden = false;
+  statusEl.textContent = '';
+}
+
+function setAfterButtons(enabled) {
+  [saveBtn, shareBtn, closeAfterBtn].forEach((b) => { b.disabled = !enabled; });
+}
+
+async function runAfterAction(label, action) {
+  setAfterButtons(false);
+  progressText = label;
+  afterMessage.textContent = '';
   try {
-    await writeQueue;
-    const result = await window.recorderAPI.saveRecording();
-    let message = 'Guardado cancelado.';
-    if (result.saved) message = `Guardado en: ${result.path}`;
-    else if (result.conversionFailed) message = `No se pudo convertir a MP4. El .webm quedó en: ${result.path}`;
-    else if (result.path) message = `Guardado cancelado. La grabación quedó en: ${result.path}`;
-    if (writeError) message = `Error al escribir, video incompleto. ${message}`;
-    statusEl.textContent = `${message} ${audioWarning}`;
+    await action();
   } catch (err) {
     console.error(err);
-    statusEl.textContent = 'Error al guardar: ' + err.message;
+    afterMessage.textContent = 'Error: ' + err.message;
   } finally {
-    startBtn.disabled = false;
-    refreshBtn.disabled = false;
+    progressEl.hidden = true;
+    setAfterButtons(true);
   }
 }
 
-startBtn.addEventListener('click', () => startRecording().catch(async (err) => {
-  console.error(err);
-  releaseCapture();
-  await window.recorderAPI.discardRecordingFile();
-  startBtn.disabled = false;
-  refreshBtn.disabled = false;
-  statusEl.textContent = 'Error: ' + err.message;
-}));
+function saveRecording() {
+  return runAfterAction('Convirtiendo a MP4…', async () => {
+    const result = await window.recorderAPI.saveRecording(elapsedSeconds);
+    if (result.saved) return closeAfter(`Guardado en: ${result.path}`);
+    afterMessage.textContent = result.conversionFailed
+      ? 'No se pudo convertir a MP4. Puedes reintentar y elegir WebM.'
+      : 'Guardado cancelado. La grabación sigue disponible.';
+  });
+}
+
+function shareRecording() {
+  return runAfterAction('Comprimiendo para WhatsApp…', async () => {
+    afterMessage.textContent = 'Comprimiendo…';
+    const result = await window.recorderAPI.shareRecording(elapsedSeconds);
+    if (!result.ok) {
+      afterMessage.textContent = 'No se pudo preparar el video. Puedes guardarlo.';
+      return;
+    }
+    wasShared = true;
+    sharePanel.hidden = false;
+    const lines = [`Video listo: ${result.sizeMB.toFixed(1)} MB.`];
+    lines.push(result.copied
+      ? 'Ya está copiado: abre el chat y pulsa Ctrl+V.'
+      : 'No se pudo copiar: arrástralo al chat.');
+    if (result.tooBig) lines.push('Pasa de 16 MB: envíalo como documento.');
+    else if (result.lowQuality) lines.push('Es un video largo y puede verse borroso. Para más calidad, guárdalo y envíalo como documento.');
+    afterMessage.textContent = lines.join(' ');
+  });
+}
+
+async function closeAfter(message) {
+  const leftover = await window.recorderAPI.finishRecording(wasShared);
+  afterEl.hidden = true;
+  statusEl.textContent = message || (leftover ? `La grabación quedó en: ${leftover}` : '');
+  setBusy(false);
+  showRegion(); // la zona sigue elegida: vuelve el recuadro
+  updatePreview();
+}
+
+saveBtn.addEventListener('click', saveRecording);
+shareBtn.addEventListener('click', shareRecording);
+closeAfterBtn.addEventListener('click', () => closeAfter(''));
+document.getElementById('openWhatsappBtn').addEventListener('click', () => window.recorderAPI.openWhatsappWeb());
+document.getElementById('showSharedBtn').addEventListener('click', () => window.recorderAPI.showShared());
+document.getElementById('dragCard').addEventListener('dragstart', (e) => {
+  e.preventDefault(); // el arrastre lo hace el proceso principal, con el archivo real
+  window.recorderAPI.dragShared();
+});
+
+function record() {
+  return startRecording().catch(async (err) => {
+    console.error(err);
+    releaseCapture();
+    await window.recorderAPI.discardRecordingFile();
+    window.recorderAPI.notifyRecordingStopped();
+    setBusy(false);
+    showRegion();
+    statusEl.textContent = 'Error: ' + err.message;
+  });
+}
+
+function mediaRecorderActive() {
+  return !!mediaRecorder && mediaRecorder.state !== 'inactive';
+}
+
+regionBtn.addEventListener('click', chooseRegion);
+regionRatio.addEventListener('change', applyShape);
+document.getElementById('clearRegionBtn').addEventListener('click', () => {
+  regionRatio.value = '0';
+  region = null;
+  showRegion();
+  updatePreview();
+});
+
+startBtn.addEventListener('click', record);
 pauseBtn.addEventListener('click', togglePause);
 stopBtn.addEventListener('click', stopRecording);
+
+// Ctrl+Alt+R: graba, cancela la cuenta regresiva o detiene
+window.recorderAPI.onShortcutRecord(() => {
+  if (busy && !mediaRecorderActive() && !cancelCountdown) return; // eligiendo sección o guardando
+  if (cancelCountdown) cancelCountdown();
+  else if (busy) stopRecording();
+  else record();
+});
+document.getElementById('cancelCountdownBtn').addEventListener('click', () => cancelCountdown && cancelCountdown());
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && cancelCountdown) cancelCountdown();
+});
+
+window.recorderAPI.onSaveProgress((percent) => {
+  progressEl.hidden = percent === null;
+  if (percent === null) return;
+  progressBar.value = percent;
+  progressLabel.textContent = `${progressText} ${percent}%`;
+});
+
+webcamToggle.addEventListener('change', () => {
+  document.getElementById('webcamOptions').hidden = !webcamToggle.checked;
+  updatePreview();
+});
+camSelect.addEventListener('change', updatePreview);
+qualitySelect.addEventListener('change', updatePreview);
 
 // Acciones disparadas desde la barra flotante
 window.recorderAPI.onTriggerPause(() => togglePause());
@@ -383,10 +743,30 @@ document.querySelectorAll('.tab').forEach((tab) => {
   tab.addEventListener('click', () => {
     document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t === tab));
     document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === `panel-${tab.dataset.tab}`));
+    updatePreview();
   });
 });
 
 refreshBtn.addEventListener('click', refreshSources);
+// Al volver a la app se actualiza la lista: las miniaturas y títulos muestran la pestaña actual
+window.addEventListener('focus', () => {
+  if (!busy && !refreshBtn.disabled) refreshSources();
+});
+
+// Acerca de
+const aboutEl = document.getElementById('about');
+document.getElementById('aboutBtn').addEventListener('click', async () => {
+  document.getElementById('appVersion').textContent = await window.recorderAPI.getVersion();
+  aboutEl.hidden = false;
+});
+document.getElementById('closeAboutBtn').addEventListener('click', () => { aboutEl.hidden = true; });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') aboutEl.hidden = true;
+});
+aboutEl.querySelectorAll('[data-link]').forEach((button) => {
+  button.addEventListener('click', () => window.recorderAPI.openAboutLink(button.dataset.link));
+});
 
 refreshSources();
 populateMicDevices();
+listCameras();

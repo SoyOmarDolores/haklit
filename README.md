@@ -81,3 +81,11 @@ Creado por **Omar Dolores** · [@SoyOmarDolores](https://github.com/SoyOmarDolor
 El código de Haklit se publica bajo licencia [MIT](LICENSE). El nombre y el logo de Haklit (`Branding/` y `assets/`) no están cubiertos por esa licencia: todos los derechos reservados.
 
 La app incluye FFmpeg, con licencia GPL v3. Consulta [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+## Atajos y opciones
+
+- **Ctrl+Alt+R**: grabar o detener (en Mac, Cmd+Option+R). **Ctrl+Alt+P**: pausar o reanudar.
+- En la pestaña **Pantalla**, al elegir una forma (horizontal, vertical o cuadrado) se marca en la miniatura lo que se grabará, y **Dibujar la zona con el mouse** permite ajustarla. En la pantalla se ve un recuadro verde sobre la zona (rojo al grabar) que no sale en el video.
+- En la pestaña **Video** hay vista previa en vivo, cuenta regresiva y opciones de webcam (cámara, tamaño y esquina).
+- Al terminar puedes **Guardar** o **Enviar por WhatsApp**: se crea un MP4 liviano (apunta a menos de 16 MB), se copia al portapapeles y se puede arrastrar al chat. Los temporales se borran pasado un día.
+- Las pestañas del navegador no se pueden elegir por separado: arrastra la pestaña fuera para que sea una ventana.

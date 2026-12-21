@@ -88,10 +88,17 @@
   .panel.active { display: flex; }
   .panel > * { flex-shrink: 0; }
   .panel > .row:first-child { margin-top: 0; }
-  #screen-sources { max-height: 130px; }
-  .panel > #window-sources { flex: 1; min-height: 120px; }
-  .panel > #preview-wrap { flex: 1; min-height: 120px; aspect-ratio: auto; }
-  #preview-wrap #preview { position: absolute; inset: 0; }
+  #screen-sources { max-height: 120px; }
+  .panel > #window-sources { flex: 1; min-height: 70px; }
+  .panel > #preview-wrap { flex: 1; min-height: 150px; aspect-ratio: auto; margin-top: 0; }
+  #panel-video .row, .panel > .row:first-child { margin-top: 8px; }
+  #panel-video .row { padding: 7px 12px; }
+  .region { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  .region label { font-size: 12px; }
+  .region button { flex: none; }
+  .region button, .region-info button { background: #2a2e36; color: var(--text); border: 1px solid var(--border); }
+  .region-info { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 12px; }
+  .region-info button { flex: none; padding: 3px 10px; font-size: 11px; }
   .note { font-size: 11px; color: var(--muted); margin-top: 8px; padding: 0 4px; line-height: 1.4; }
   .source {
     min-width: 0;
@@ -110,6 +117,13 @@
     object-fit: cover;
     border-radius: 5px;
     background: #000;
+  }
+  .thumb { position: relative; height: 70px; max-width: 100%; margin: 0 auto; overflow: hidden; border-radius: 5px; }
+  .source .thumb img { display: block; height: 100%; object-fit: fill; border-radius: 0; }
+  .mark {
+    position: absolute; display: none; box-sizing: border-box;
+    border: 2px solid #3ddc84;
+    box-shadow: 0 0 0 200px rgba(0, 0, 0, 0.65); /* oscurece lo que no se graba */
   }
   .source span {
     display: block;
@@ -179,16 +193,59 @@
     aspect-ratio: 16/9;
     border: 1px solid var(--border);
   }
-  #preview { width: 100%; height: 100%; object-fit: contain; display: block; }
-  #webcam-preview {
-    position: absolute;
-    width: 90px; height: 90px;
-    border-radius: 50%;
-    object-fit: cover;
-    bottom: 10px; right: 10px;
-    border: 2px solid var(--accent);
-    display: none;
+  #compose { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  /* Los videos solo alimentan al canvas: se ven a través de él */
+  #preview, #webcam-preview { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+  [hidden] { display: none !important; }
+  #webcamOptions .row { margin-top: 8px; }
+  .pair { display: flex; gap: 6px; min-width: 0; }
+  #progress { margin-top: 10px; font-size: 12px; text-align: center; }
+  #progressBar {
+    -webkit-appearance: none;
+    width: 100%; height: 8px; margin-top: 6px;
   }
+  #progressBar::-webkit-progress-bar { background: #2a2e36; border-radius: 8px; }
+  #progressBar::-webkit-progress-value { background: var(--accent); border-radius: 8px; transition: width 0.3s; }
+  #after {
+    position: fixed; inset: 0; z-index: 9;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    padding: 24px; text-align: center; background: var(--bg);
+  }
+  #after h2 { margin: 0; font-size: 18px; }
+  #after button { flex: none; background: #2a2e36; color: var(--text); border: 1px solid var(--border); padding: 9px 16px; }
+  #after #saveBtn { background: var(--accent); color: white; }
+  #after #shareBtn { background: #1f8a4c; color: white; }
+  .after-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  #after #progress { width: 100%; margin: 0; }
+  #afterMessage { font-size: 13px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+  #sharePanel { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+  #dragCard {
+    padding: 22px; cursor: grab; font-size: 13px;
+    border: 2px dashed #1f8a4c; border-radius: 10px; background: var(--panel);
+  }
+  #aboutBtn {
+    position: absolute; top: 6px; left: 6px; flex: none; padding: 3px 7px; font-size: 10px;
+    background: #2a2e36; color: var(--text); border: 1px solid var(--border); border-radius: 6px;
+  }
+  #about {
+    position: fixed; inset: 0; z-index: 11;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+    padding: 24px; text-align: center; background: var(--bg);
+  }
+  #about img { height: 44px; }
+  #about img.author { width: 120px; height: 120px; object-fit: cover; border-radius: 50%; border: 3px solid var(--accent); }
+  #about p { margin: 0; font-size: 13px; line-height: 1.5; }
+  #about button { flex: none; background: #2a2e36; color: var(--text); border: 1px solid var(--border); padding: 9px 16px; }
+  #about button[data-link="web"] { background: var(--accent); color: white; }
+  #about .about-muted { font-size: 11px; color: var(--muted); }
+  #countdown {
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px;
+    background: rgba(20, 22, 26, 0.92);
+  }
+  #countdownNumber { font-size: 120px; font-weight: 700; color: var(--accent); }
+  #cancelCountdownBtn { flex: none; background: #2a2e36; color: var(--text); border: 1px solid var(--border); }
 
   .controls {
     display: flex;
@@ -244,6 +301,7 @@
   <header class="cover">
     <h1><img src="assets/logo.svg" alt="Haklit PC" /></h1>
     <p>Graba tu pantalla con webcam y micrófono</p>
+    <button id="aboutBtn" type="button">Acerca de</button>
     <button id="refreshBtn" type="button" title="Actualizar lista">↻ Actualizar</button>
   </header>
 
@@ -257,11 +315,33 @@
     <div id="sources-label" class="section-label">Pantalla completa</div>
     <div id="screen-sources" class="sources">Cargando…</div>
 
+    <div class="region">
+      <label for="regionRatio">¿Solo una parte? Elige la forma:</label>
+      <select id="regionRatio">
+        <option value="0" selected>Libre (cualquier tamaño)</option>
+        <option value="1.7778">Horizontal: YouTube, TV (16:9)</option>
+        <option value="0.5625">Vertical: TikTok, Reels, Estados (9:16)</option>
+        <option value="1">Cuadrado: publicaciones (1:1)</option>
+      </select>
+      <button id="regionBtn" type="button">▭ Dibujar la zona con el mouse</button>
+    </div>
+    <div id="regionInfo" class="region-info" hidden>
+      <span id="regionLabel"></span>
+      <button id="clearRegionBtn" type="button">Quitar</button>
+    </div>
+
     <div id="window-label" class="section-label">Ventana específica</div>
     <div id="window-sources" class="sources">Cargando…</div>
+    <div class="note">Las pestañas de Chrome no aparecen por separado. Para grabar solo una, arrástrala fuera del navegador para que sea una ventana y pulsa <strong>Actualizar</strong>.</div>
   </section>
 
   <section id="panel-video" class="panel" role="tabpanel">
+    <div id="preview-wrap">
+      <canvas id="compose"></canvas>
+      <video id="preview" autoplay muted></video>
+      <video id="webcam-preview" autoplay muted></video>
+    </div>
+
     <div class="row">
       <label for="qualitySelect">Calidad de grabación</label>
       <select id="qualitySelect">
@@ -279,9 +359,35 @@
       </label>
     </div>
 
-    <div id="preview-wrap">
-      <video id="preview" autoplay muted></video>
-      <video id="webcam-preview" autoplay muted></video>
+    <div id="webcamOptions" hidden>
+      <div class="row">
+        <label for="camSelect">Cámara</label>
+        <select id="camSelect"><option value="">Predeterminada</option></select>
+      </div>
+      <div class="row">
+        <label for="camSizeSelect">Tamaño y esquina</label>
+        <div class="pair">
+          <select id="camSizeSelect" aria-label="Tamaño de la webcam">
+            <option value="0.16">Pequeña</option>
+            <option value="0.22" selected>Mediana</option>
+            <option value="0.32">Grande</option>
+          </select>
+          <select id="camPosSelect" aria-label="Esquina de la webcam">
+            <option value="br" selected>Abajo derecha</option>
+            <option value="bl">Abajo izquierda</option>
+            <option value="tr">Arriba derecha</option>
+            <option value="tl">Arriba izquierda</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      <label for="countdownToggle">Cuenta regresiva (3 segundos)</label>
+      <label class="switch">
+        <input type="checkbox" id="countdownToggle" checked />
+        <span class="slider"></span>
+      </label>
     </div>
   </section>
 
@@ -322,7 +428,47 @@
 
   <div id="status"><span id="timer"></span> <span id="statusText"></span></div>
   <div style="text-align:center; font-size:11px; color:var(--muted); margin-top:4px;">
-    Al grabar, esta ventana se oculta y aparece una barra flotante para controlar la grabación.
+    Al grabar, esta ventana se oculta y aparece una barra flotante.<br />Atajos: Ctrl+Alt+R grabar o detener · Ctrl+Alt+P pausar
+  </div>
+
+  <div id="after" hidden>
+    <h2>Grabación lista</h2>
+    <div class="after-buttons">
+      <button id="saveBtn" type="button">Guardar</button>
+      <button id="shareBtn" type="button">Enviar por WhatsApp</button>
+    </div>
+    <div id="progress" hidden>
+      <div id="progressLabel"></div>
+      <progress id="progressBar" max="100" value="0"></progress>
+    </div>
+    <div id="afterMessage"></div>
+    <div id="sharePanel" hidden>
+      <div id="dragCard" draggable="true">🎬 Arrastra este video al chat</div>
+      <div class="after-buttons">
+        <button id="openWhatsappBtn" type="button">Abrir WhatsApp Web</button>
+        <button id="showSharedBtn" type="button">Ver archivo</button>
+      </div>
+    </div>
+    <button id="closeAfterBtn" type="button">Cerrar</button>
+  </div>
+
+  <div id="about" hidden role="dialog" aria-label="Acerca de Haklit PC">
+    <img src="assets/logo.svg" alt="Haklit PC" />
+    <div class="about-muted">Versión <span id="appVersion"></span></div>
+    <p>Grabador de pantalla <strong>gratis para la comunidad</strong>.</p>
+    <img class="author" src="assets/autor.webp" alt="Foto de Omar Dolores" />
+    <p>Creado por <strong>Omar Dolores</strong></p>
+    <div class="after-buttons">
+      <button type="button" data-link="web">omardolores.com</button>
+      <button type="button" data-link="code">Código en GitHub</button>
+    </div>
+    <p class="about-muted">Código abierto bajo licencia MIT.<br />Incluye FFmpeg (GPL v3) para convertir a MP4.</p>
+    <button id="closeAboutBtn" type="button">Cerrar</button>
+  </div>
+
+  <div id="countdown" hidden>
+    <div id="countdownNumber">3</div>
+    <button id="cancelCountdownBtn" type="button">Cancelar (Esc)</button>
   </div>
 
   <script src="renderer.js"></script>
