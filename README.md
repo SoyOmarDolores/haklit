@@ -78,7 +78,7 @@ Creado por **Omar Dolores** · [@SoyOmarDolores](https://github.com/SoyOmarDolor
 
 ## Licencia
 
-El código de Haklit se publica bajo licencia [MIT](LICENSE). El nombre y el logo de Haklit (`Branding/` y `assets/`) no están cubiertos por esa licencia: todos los derechos reservados.
+El código de Haklit se publica bajo licencia [MIT](LICENSE). El nombre, el logo y la marca Haklit (`Branding/` y `assets/`) y la foto de Omar Dolores (`assets/autor.webp`) no están cubiertos por esa licencia: todos los derechos reservados.
 
 La app incluye FFmpeg, con licencia GPL v3. Consulta [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
